@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI } from './pro';
 import type GlossaryTermAuditPlugin from './main';
 import { helloSettingItems } from './hello/settings';
@@ -32,7 +32,7 @@ export class GlossaryTermAuditSettingTab extends PluginSettingTab {
         return [
             { name: 'Whole terms', desc: 'Require a letter, number or underscore boundary around a term.', control: { type: 'toggle', key: 'wholeTerm', defaultValue: true } },
             { name: 'Ignore case', desc: 'Compare lower case surface forms.', control: { type: 'toggle', key: 'ignoreCase', defaultValue: true } },
-            ...(this.auditPlugin.pro ? sponsorsSettingItems(this.auditPlugin.pro, PRO_UI) : []),
+            { name: 'Pro catalog value', visible: () => !this.auditPlugin.pro || proNoticeKind(this.auditPlugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'glossary-term-audit', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.auditPlugin.pro ? sponsorsSettingItems(this.auditPlugin.pro, PRO_UI) : []),
         ];
     }
 }
