@@ -32,7 +32,24 @@ export class GlossaryTermAuditSettingTab extends PluginSettingTab {
         return [
             { name: 'Whole terms', desc: 'Require a letter, number or underscore boundary around a term.', control: { type: 'toggle', key: 'wholeTerm', defaultValue: true } },
             { name: 'Ignore case', desc: 'Compare lower case surface forms.', control: { type: 'toggle', key: 'ignoreCase', defaultValue: true } },
-            { name: 'Pro catalog value', visible: () => !this.auditPlugin.pro || proNoticeKind(this.auditPlugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'glossary-term-audit', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.auditPlugin.pro ? sponsorsSettingItems(this.auditPlugin.pro, PRO_UI) : []),
+            {
+                name: 'Pro catalog value',
+                visible: () => !this.auditPlugin.pro || proNoticeKind(this.auditPlugin.pro) === 'pitch',
+                render: (setting: Setting) => {
+                    setting.settingEl.empty();
+                    renderProValueCard(setting.settingEl, {
+                        pluginId: 'glossary-term-audit',
+                        surface: 'settings',
+                        detail: PRO_UI.proSummary,
+                        proFeatures: [
+                            'Audit every declared source and translation note pair across an entire folder',
+                            'Save and switch between named client glossary profiles in local plugin data',
+                            'Review folder-wide approved and forbidden term reports without changing your notes',
+                        ],
+                    });
+                },
+            },
+            ...(this.auditPlugin.pro ? sponsorsSettingItems(this.auditPlugin.pro, PRO_UI) : []),
         ];
     }
 }
