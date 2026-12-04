@@ -14,8 +14,10 @@ export class AuditModal extends Modal {
     csv!: HTMLTextAreaElement;
     output!: HTMLElement;
     proArea!: HTMLElement;
+    private closed = false;
     constructor(readonly plugin: GlossaryTermAuditPlugin) { super(plugin.app); }
     onOpen(): void {
+        this.closed = false;
         this.shouldRestoreSelection = false;
         this.plugin.modals.add(this);
         this.setTitle('Glossary term audit');
@@ -57,6 +59,8 @@ export class AuditModal extends Modal {
         await action();
     }
     catch (error) {
+        if (this.closed || !this.output)
+            return;
         this.output.empty();
         this.output.createEl('p', { text: error instanceof Error ? error.message : 'The check failed.', cls: 'gta-error' });
     } }
@@ -77,7 +81,7 @@ export class AuditModal extends Modal {
                 card.createEl('p', { text: 'No missing approved terms or forbidden target terms found. Review the translation for meaning.' });
             for (const finding of r.findings) {
                 const item = card.createDiv({ cls: 'gta-finding' });
-                item.createEl('strong', { text: `Paragraph ${finding.paragraph}: ${finding.kind === 'missing' ? 'Missing approved term' : 'Forbidden target term'} — ${finding.term}` });
+                item.createEl('strong', { text: `Paragraph ${finding.paragraph}: ${finding.kind === 'missing' ? 'Missing approved term' : 'Forbidden target term'} (${finding.term})` });
                 item.createEl('p', { text: `Source term: ${finding.sourceTerm}. Glossary row ${finding.row}.`, cls: 'gta-hint' });
                 this.button(item, 'Open source', async () => { await this.plugin.openResult(pair.source, finding.sourceLine); this.close(); }, 'gta-open-source');
                 this.button(item, 'Open target', async () => { await this.plugin.openResult(pair.target, finding.targetLine); this.close(); }, 'gta-open-target');
@@ -85,7 +89,7 @@ export class AuditModal extends Modal {
         }
     }
     updatePro(): void {
-        if (!this.proArea)
+        if (this.closed || !this.proArea)
             return;
         this.proArea.empty();
         const root = this.proArea;
@@ -111,5 +115,5 @@ export class AuditModal extends Modal {
             select.createEl('option', { text: p.name, value: p.name });
         this.button(root, 'Load profile (Pro)', async () => { if (!isPro()) { proNotice(PROFILES_LEAD); return; } this.csv.value = this.plugin.loadProfile(select.value); });
     }
-    onClose(): void { this.plugin.modals.delete(this); this.contentEl.empty(); }
+    onClose(): void { this.closed = true; this.plugin.modals.delete(this); this.contentEl.empty(); }
 }

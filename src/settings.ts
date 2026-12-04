@@ -19,7 +19,7 @@ export function normalizeSettings(value: unknown): GlossaryTermAuditSettings {
     const s = value && typeof value === 'object' ? value as Partial<GlossaryTermAuditSettings> : {};
     return { wholeTerm: typeof s.wholeTerm === 'boolean' ? s.wholeTerm : true, ignoreCase: typeof s.ignoreCase === 'boolean' ? s.ignoreCase : true,
         csv: typeof s.csv === 'string' ? s.csv : DEFAULT_SETTINGS.csv, source: typeof s.source === 'string' ? s.source : '', target: typeof s.target === 'string' ? s.target : '',
-        profiles: Array.isArray(s.profiles) ? s.profiles.filter(p => p && typeof p.name === 'string' && typeof p.csv === 'string').map(p => ({ name: p.name, csv: p.csv })) : [] };
+        profiles: Array.isArray(s.profiles) ? s.profiles.filter(p => p && typeof p.name === 'string' && p.name.trim().length > 0 && typeof p.csv === 'string').map(p => ({ name: p.name.trim(), csv: p.csv })) : [] };
 }
 export class GlossaryTermAuditSettingTab extends PluginSettingTab {
     constructor(app: ConstructorParameters<typeof PluginSettingTab>[0], readonly auditPlugin: GlossaryTermAuditPlugin) { super(app, auditPlugin); }

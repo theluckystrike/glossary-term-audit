@@ -31,13 +31,19 @@ export default class GlossaryTermAuditPlugin extends Plugin {
         this.addCommand({ id: 'open-audit', name: 'Check a translated note pair', callback: () => this.openAudit() });
         this.app.workspace.onLayoutReady(() => { void pro.refresh(); this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000)); });
     }
-    onunload(): void { for (const modal of [...this.modals])
-        modal.close(); resetPro(); }
+    onunload(): void {
+        for (const modal of [...this.modals])
+            modal.close();
+        this.modals.clear();
+        this.pro = null;
+        resetPro();
+    }
     openAudit(): void { new AuditModal(this).open(); }
     async loadSettings(): Promise<void> { this.settings = normalizeSettings(await this.loadData()); }
     async saveSettings(): Promise<void> { await this.saveData(this.settings); }
     async checkPair(source: string, target: string, csv: string): Promise<PairReport> {
-        const sourcePath = normalizePath(source), targetPath = normalizePath(target);
+        const sourcePath = normalizePath((source ?? '').trim().replace(/\\/g, '/'));
+        const targetPath = normalizePath((target ?? '').trim().replace(/\\/g, '/'));
         const s = this.app.vault.getFileByPath(sourcePath), t = this.app.vault.getFileByPath(targetPath);
         if (!s || !t || s.extension !== 'md' || t.extension !== 'md')
             throw new Error('Choose two Markdown notes in this vault.');
@@ -47,7 +53,7 @@ export default class GlossaryTermAuditPlugin extends Plugin {
     async checkFolder(folder: string, pairs: string, csv: string): Promise<PairReport[]> {
         if (!isPro())
             throw new Error('Folder checks need Pro. The single pair check is free.');
-        const base = normalizePath(folder);
+        const base = normalizePath((folder ?? '').trim().replace(/\\/g, '/'));
         if (!base)
             throw new Error('Enter a folder path.');
         const out: PairReport[] = [];
@@ -80,7 +86,7 @@ export default class GlossaryTermAuditPlugin extends Plugin {
         return profile.csv;
     }
     async openResult(path: string, line: number): Promise<void> {
-        const file: TFile | null = this.app.vault.getFileByPath(normalizePath(path));
+        const file: TFile | null = this.app.vault.getFileByPath(normalizePath((path ?? '').trim().replace(/\\/g, '/')));
         if (!file) {
             new Notice('The note is no longer at this path.');
             return;
@@ -90,7 +96,9 @@ export default class GlossaryTermAuditPlugin extends Plugin {
         await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source' } });
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         if (view) {
-            const pos = { line, ch: 0 };
+            const rawLine = Number.isFinite(line) ? Math.max(0, Math.floor(line)) : 0;
+            const maxLine = typeof view.editor.lastLine === 'function' ? Math.max(0, view.editor.lastLine()) : rawLine;
+            const pos = { line: Math.min(rawLine, maxLine), ch: 0 };
             view.editor.setCursor(pos);
             view.editor.scrollIntoView({ from: pos, to: pos }, true);
             view.editor.focus();

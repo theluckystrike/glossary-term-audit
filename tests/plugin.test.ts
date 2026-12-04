@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import GlossaryTermAuditPlugin from '../src/main';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
-import { bindPro, resetPro } from '../src/pro';
+import { bindPro, isPro, resetPro } from '../src/pro';
 import type { SponsorsManager } from '../src/license/index';
 import manifest from '../manifest.json';
 const csv = 'source,approved,forbidden\npump,pompe,pompa';
@@ -22,4 +22,25 @@ describe('Plugin operations', () => {
     it('rejects empty profiles and empty folder declarations', async () => { pro(); const p = plugin(); await expect(p.saveProfile('', csv)).rejects.toThrow('profile name'); await expect(p.checkFolder('Job', 'source,target', csv)).rejects.toThrow('at least one'); });
     it('stops a folder check at a missing note', async () => { pro(); await expect(plugin().checkFolder('Job', 'source,target\nSource.md,Target.md\nSource.md,Gone.md', csv)).rejects.toThrow('two Markdown'); });
     it('stops a folder check when Pro turns off between pairs', async () => { let n = 0; bindPro({ isPro: () => n++ < 2, onChange: () => () => undefined } as unknown as SponsorsManager); await expect(plugin().checkFolder('Job', 'source,target\nSource.md,Target.md\nSource.md,Target.md', csv)).rejects.toThrow('Pro is off'); });
+    it('accepts Windows backslashes and surrounding spaces in note and folder paths', async () => {
+        pro();
+        const p = plugin();
+        const single = await p.checkPair(' Job\\Source.md ', ' Job\\Target.md ', csv);
+        expect(single.source).toBe('Job/Source.md');
+        expect(single.report.findings).toHaveLength(1);
+        const batch = await p.checkFolder(' Job\\ ', 'source,target\r\nSource.md,Target.md', csv);
+        expect(batch).toHaveLength(1);
+    });
+    it('filters blank profile names when normalizing settings', () => {
+        expect(normalizeSettings({ profiles: [{ name: '   ', csv }, { name: ' Client ', csv }] }).profiles).toEqual([{ name: 'Client', csv }]);
+    });
+    it('clears modals and Pro state on unload', () => {
+        pro();
+        const p = plugin();
+        p.pro = { isPro: () => true } as unknown as SponsorsManager;
+        p.onunload();
+        expect(p.modals.size).toBe(0);
+        expect(p.pro).toBeNull();
+        expect(isPro()).toBe(false);
+    });
 });

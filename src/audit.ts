@@ -34,7 +34,7 @@ export interface AuditReport {
 }
 /** Read quoted CSV cells and keep the physical start line of each record. */
 export function readCsv(text: string): CsvRecord[] {
-    const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const input = (text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     const records: CsvRecord[] = [];
     let cells: string[] = [], cell = '', quoted = false, closed = false, line = 1, row = 1;
     const emit = () => { cells.push(cell.trim()); if (cells.some(x => x !== ''))
@@ -105,7 +105,7 @@ export function loadGlossary(csv: string): {
 }
 /** A prose block has consecutive nonblank lines. Structural blocks split prose. */
 export function proseBlocks(markdown: string): Block[] {
-    const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+    const lines = (markdown ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
     const blocks: Block[] = [];
     let current: Block | null = null, fence = '', fenceLength = 0, front = lines[0]?.trim() === '---';
     const flush = () => { if (current)
@@ -148,12 +148,19 @@ function matchText(text: string, ignoreCase: boolean): string {
     return ignoreCase ? flat.toLowerCase() : flat;
 }
 export function containsTerm(text: string, term: string, options: Options): boolean {
+    if (!text || !term)
+        return false;
     const needle = matchText(term.trim(), options.ignoreCase);
     if (!needle)
         return false;
     const hay = matchText(text, options.ignoreCase);
     const word = (c: string | undefined) => c !== undefined && /[\p{L}\p{M}\p{N}_]/u.test(c);
-    const before = (at: number) => { const low = hay.charCodeAt(at - 1); return hay.slice(low >= 0xdc00 && low <= 0xdfff ? at - 2 : at - 1, at) || undefined; };
+    const before = (at: number) => {
+        if (at <= 0)
+            return undefined;
+        const low = hay.charCodeAt(at - 1);
+        return hay.slice(low >= 0xdc00 && low <= 0xdfff ? at - 2 : at - 1, at) || undefined;
+    };
     const after = (at: number) => { const c = hay.codePointAt(at); return c === undefined ? undefined : String.fromCodePoint(c); };
     for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
         if (!options.wholeTerm || (!word(before(at)) && !word(after(at + needle.length))))
@@ -207,6 +214,6 @@ export function declaredPairs(csv: string): {
             throw new Error(`Pair row ${r.row}: supply two note paths.`);
         if (r.cells.some(c => c.split(/[\\/]/).includes('..')))
             throw new Error(`Pair row ${r.row}: parent paths are not permitted.`);
-        return { source: r.cells[0], target: r.cells[1], row: r.row };
+        return { source: r.cells[0].replace(/\\/g, '/'), target: r.cells[1].replace(/\\/g, '/'), row: r.row };
     });
 }
